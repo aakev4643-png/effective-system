@@ -726,15 +726,29 @@
   .loc-help ol{margin:8px 0 8px 18px;}
   .loc-help li{margin-bottom:6px;}
   .loc-help a{color:var(--teal-mid); text-decoration:underline; font-weight:600;}
+  .nav-right{display:flex; gap:10px; align-items:center;}
+  .nav-rides{background:transparent; border:1.5px solid var(--teal-deep); color:var(--teal-deep); font-weight:600; font-size:.85rem; padding:9px 16px; border-radius:100px; cursor:pointer; font-family:'Work Sans',sans-serif;}
+  .nav-rides[hidden]{display:none;}
+  .muted{color:var(--ink-soft); font-size:.9rem; line-height:1.5; margin-top:4px;}
+  .rides-popup{position:fixed; inset:0; z-index:210; background:rgba(6,26,26,.6); display:none; align-items:center; justify-content:center; padding:20px;}
+  .rides-popup.open{display:flex;}
+  .rides-panel{position:relative; width:100%; max-width:560px; max-height:88vh; overflow-y:auto; background:var(--sand); border-radius:24px; padding:30px 26px;}
+  .rides-panel h3{font-size:1.4rem; margin-bottom:14px; padding-right:30px;}
+  .ride-card{background:#fff; border:1px solid var(--line); border-radius:16px; padding:16px; margin-bottom:12px;}
+  .ride-top{font-size:1rem; margin-bottom:4px;}
+  .ride-status{margin-top:10px; font-weight:700; color:var(--teal-mid); font-size:.9rem;}
+  .toast{position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:var(--teal-deep); color:var(--sand); padding:12px 18px; border-radius:12px; font-size:.9rem; z-index:300; max-width:90vw; box-shadow:0 10px 30px rgba(0,0,0,.25);}
+  .toast.err{background:#B33322;}
 </style>
 </head>
 <body>
 
 <nav>
   <div class="logo"><span class="dot"></span>Ride&nbsp;Quick</div>
-  <a class="nav-cta" href="#book" id="nav-whatsapp">
-    Book a ride
-  </a>
+  <div class="nav-right">
+    <button type="button" class="nav-rides" id="nav-rides" hidden>My rides</button>
+    <a class="nav-cta" href="#book" id="nav-whatsapp">Book a ride</a>
+  </div>
 </nav>
 
 <div class="route-rail">
@@ -826,12 +840,48 @@
   </div>
 </div>
 
+<div class="rides-popup" id="rides-popup" aria-hidden="true">
+  <div class="rides-panel" role="dialog" aria-label="My rides">
+    <button type="button" class="map-close" id="rides-close" aria-label="Close">✕</button>
+    <div class="modal-step-label mono">MY ACCOUNT</div>
+    <h3 id="rides-hello">My rides</h3>
+    <div id="rides-list"></div>
+    <div style="margin-top:14px">
+      <button type="button" class="btn-secondary" id="signout-btn" style="color:var(--ink); border-bottom-color:var(--line)">Log out</button>
+    </div>
+  </div>
+</div>
+
 <!-- ================= BOOKING MODAL ================= -->
 <div class="modal-overlay" id="booking-modal" aria-hidden="true">
   <div class="modal-panel" role="dialog" aria-modal="true" aria-label="Book a bike">
     <button type="button" class="modal-close" id="modal-close" aria-label="Close">✕</button>
 
-    <div class="modal-step" id="step-bike">
+    <div class="modal-step" id="step-auth" hidden>
+  <div class="modal-step-label mono">SIGN IN TO BOOK</div>
+  <h3>Log in or create an account</h3>
+  <p class="modal-step-sub">Your bookings and status updates live in your account, so you can check them any time.</p>
+  <div class="loc-type-toggle">
+    <button type="button" class="loc-type active" id="auth-tab-login">Log in</button>
+    <button type="button" class="loc-type" id="auth-tab-signup">Sign up</button>
+  </div>
+  <form id="auth-login">
+    <div class="field"><label for="li-user">Username</label><input id="li-user" required autocomplete="username"></div>
+    <div class="field"><label for="li-pass">Password</label><input id="li-pass" type="password" required autocomplete="current-password"></div>
+    <button class="btn-primary" type="submit" style="width:100%;justify-content:center">Log in →</button>
+    <p class="field-hint" style="margin-top:12px">Forgot your password? <a href="#" id="forgot-link" style="text-decoration:underline">Message us on WhatsApp</a> and we'll send you a new one.</p>
+  </form>
+  <form id="auth-signup" hidden>
+    <div class="field"><label for="su-name">Full name</label><input id="su-name" required autocomplete="name"></div>
+    <div class="field"><label for="su-user">Username</label><input id="su-user" required pattern="[a-z0-9_]{3,20}" title="3 to 20 letters, numbers or _" autocomplete="username"></div>
+    <div class="field"><label for="su-wa">WhatsApp number</label><input id="su-wa" type="tel" required placeholder="e.g. 98765 43210"></div>
+    <div class="field"><label for="su-pass">Password (at least 6 characters)</label><input id="su-pass" type="password" minlength="6" required autocomplete="new-password"></div>
+    <button class="btn-primary" type="submit" style="width:100%;justify-content:center">Create account →</button>
+  </form>
+  <p id="auth-msg" class="loc-status err" aria-live="polite"></p>
+</div>
+
+<div class="modal-step" id="step-bike">
       <div class="modal-step-label mono">STEP 1 OF 4</div>
       <h3>Pick your ride</h3>
       <div class="swipe-container" style="margin-top:0">
@@ -1070,6 +1120,7 @@
   <p style="margin-top:6px;">Laxman Jhula · Ram Jhula · Tapovan · Bus Stand · Nepali Farm · Railway Station</p>
 </footer>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
   // ---- CONFIG: WhatsApp number ----
@@ -1098,29 +1149,6 @@
     { name: "Honda Activa 5G", available: 5, type: "scooter", rate: 450, image: "honda-activa-5g.png" },
     { name: "Harley-Davidson", available: 2, type: "bike", rate: 3500, image: "harleydavidson.png" },
   ];
-
-  function parseFleetCSV(text){
-    return text.trim().split("\n").map(line => {
-      const [name, available, type, rate, image] = line.split(",").map(s => s && s.trim());
-      return { name, available: Number(available) || 0, type: (type || "bike").toLowerCase(), rate: Number(rate) || 0, image: image || "" };
-    }).filter(v => v.name);
-  }
-
-  async function loadFleetFromSheet(){
-    if(!SHEET_CSV_URL) return;
-    try{
-      const res = await fetch(SHEET_CSV_URL);
-      const text = await res.text();
-      const parsed = parseFleetCSV(text);
-      if(parsed.length){
-        FLEET = parsed;
-        renderFleetGrid('modal-fleet-grid');
-        renderSwipeDeck();
-      }
-    } catch(err){
-      console.warn("Ride Quick: couldn't load live fleet data, using the fallback list.", err);
-    }
-  }
 
   let deckOrder = [];
   let drawDeck = null;
@@ -1346,17 +1374,6 @@
   const STEP_IDS = ['step-bike','step-customer','step-location','step-datetime','step-done'];
   function openModal(){ modal.classList.add('is-open'); modal.setAttribute('aria-hidden','false'); document.body.style.overflow='hidden'; }
   function closeModal(){ modal.classList.remove('is-open'); modal.setAttribute('aria-hidden','true'); document.body.style.overflow=''; }
-  function goToStep(n){
-    STEP_IDS.forEach((id,i)=>{ document.getElementById(id).hidden = (i+1)!==n; });
-    if(n===2) document.getElementById('sel-bike').textContent = routeState.vehicle || '—';
-    if(n===3) initLocStep();
-    if(n===4) updatePriceAndButton();
-    modal.querySelector('.modal-panel').scrollTop = 0;
-  }
-  ["open-booking-hero","open-booking-banner","nav-whatsapp"].forEach(id=>{
-    const el = document.getElementById(id);
-    if(el) el.addEventListener('click', e => { e.preventDefault(); goToStep(1); openModal(); });
-  });
   document.getElementById('modal-close').addEventListener('click', closeModal);
   modal.addEventListener('click', e => { if(e.target === modal) closeModal(); });
   document.addEventListener('keydown', e => { if(e.key === 'Escape') closeModal(); });
@@ -1392,61 +1409,311 @@
 
   // ---- Step 3: location ----
   document.getElementById('modal-back-1').addEventListener('click', () => goToStep(2));
-  document.getElementById('modal-to-step3').addEventListener('click', () => { if(locState.pickup) goToStep(4); });
 
   // ---- Step 4: when, how long, send ----
   const daysEl = document.getElementById('rental-days'),
         modalBookBtn = document.getElementById('modal-book'), bookStatusEl = document.getElementById('book-status');
-  function updatePriceAndButton(){
-    const rate = getRateFor(routeState.vehicle);
-    document.getElementById('rate-label').textContent = `${routeState.vehicle || 'Vehicle'} — per day`;
-    document.getElementById('rate-value').textContent = `₹${rate}`;
-    const parsed = parseInt(daysEl.value, 10), days = (!isNaN(parsed) && parsed > 0) ? parsed : 1;
-    routeState.days = days; routeState.total = rate * days;
-    document.getElementById('days-value').textContent = days;
-    document.getElementById('total-value').textContent = `₹${routeState.total}`;
-  }
   daysEl.addEventListener('input', updatePriceAndButton);
   daysEl.addEventListener('change', () => { const v = parseInt(daysEl.value,10); if(isNaN(v) || v < 1){ daysEl.value = 1; updatePriceAndButton(); } });
   document.getElementById('modal-back-3').addEventListener('click', () => goToStep(3));
 
-  const DEMO = new URLSearchParams(location.search).has('demo');
+  // ===================== SUPABASE LAYER: accounts, bookings, my rides =====================
+  const SB_URL = 'https://egvqerreuscixxwbqhxj.supabase.co';
+  const sb = supabase.createClient(SB_URL, 'sb_publishable_yhKIEefR1pR-7tvc2XCdPA_HjN5UlBm');
+  let currentUser = null, myProfile = null, ridesChannel = null, deliveryPerKm = 35;
+  const knownStatus = {};
+  const STATUS_TEXT = {
+    pending: 'Waiting for a provider to accept',
+    accepted: 'Accepted. Your provider will meet you at pickup.',
+    active: 'Ride in progress',
+    completed: 'Completed. Thank you for riding with us!',
+    cancelled: 'Cancelled',
+    expired: 'No provider accepted in time',
+    no_provider: 'No vehicle available right now'
+  };
+
+  const emailFor = u => `${u.trim().toLowerCase()}@ridequick.local`;
   function helpLink(text){ return 'https://wa.me/' + WHATSAPP_NUMBER + '?text=' + encodeURIComponent(text); }
-  function showDone(){
+  function bookStatus(msg){ bookStatusEl.className = 'loc-status err'; bookStatusEl.textContent = msg; }
+  function authMsg(msg, isErr){ const el = document.getElementById('auth-msg'); el.className = 'loc-status ' + (isErr ? 'err' : ''); el.textContent = msg; }
+  function toastMsg(msg, isErr){
+    const t = document.createElement('div');
+    t.className = 'toast' + (isErr ? ' err' : '');
+    t.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 4000);
+  }
+
+  // ---- Steps ----
+  function showStep(id){
+    ['step-auth', ...STEP_IDS].forEach(s => { const el = document.getElementById(s); if(el) el.hidden = s !== id; });
+    modal.querySelector('.modal-panel').scrollTop = 0;
+  }
+  function goToStep(n){
+    showStep(STEP_IDS[n - 1]);
+    if(n === 2){ prefillDetails(); document.getElementById('sel-bike').textContent = routeState.vehicle || '—'; }
+    if(n === 3) initLocStep();
+    if(n === 4) updatePriceAndButton();
+  }
+  function openBooking(){
+    if(currentUser) goToStep(1);
+    else { setAuthTab('login'); showStep('step-auth'); }
+    openModal();
+  }
+  function setAuthTab(t){
+    document.getElementById('auth-login').hidden = t !== 'login';
+    document.getElementById('auth-signup').hidden = t !== 'signup';
+    document.getElementById('auth-tab-login').classList.toggle('active', t === 'login');
+    document.getElementById('auth-tab-signup').classList.toggle('active', t === 'signup');
+    authMsg('', false);
+  }
+
+  // ---- Session ----
+  async function refreshSession(){
+    const { data: { session } } = await sb.auth.getSession();
+    currentUser = session ? session.user : null;
+    myProfile = null;
+    if(currentUser){
+      const { data } = await sb.from('profiles').select('*').eq('id', currentUser.id).maybeSingle();
+      myProfile = data;
+      document.getElementById('rides-hello').textContent = `Hi ${myProfile?.full_name || myProfile?.username || 'there'}`;
+      subscribeRides();
+    }
+    document.getElementById('nav-rides').hidden = !currentUser;
+  }
+  async function initAuth(){ await Promise.all([refreshSession(), loadDeliveryRate()]); }
+
+  document.getElementById('auth-login').addEventListener('submit', async e => {
+    e.preventDefault();
+    const { error } = await sb.auth.signInWithPassword({
+      email: emailFor(document.getElementById('li-user').value),
+      password: document.getElementById('li-pass').value
+    });
+    if(error) return authMsg('Wrong username or password.', true);
+    await refreshSession();
+    goToStep(1);
+  });
+
+  document.getElementById('auth-signup').addEventListener('submit', async e => {
+    e.preventDefault();
+    const username = document.getElementById('su-user').value.trim().toLowerCase();
+    const wa = normalizeWhatsApp(document.getElementById('su-wa').value);
+    if(!/^[a-z0-9_]{3,20}$/.test(username)) return authMsg('Username: 3 to 20 letters, numbers or _.', true);
+    if(!wa) return authMsg('Enter a valid WhatsApp number (10 digits, or with country code).', true);
+    const { data, error } = await sb.auth.signUp({
+      email: emailFor(username),
+      password: document.getElementById('su-pass').value,
+      options: { data: {
+        username,
+        full_name: document.getElementById('su-name').value.trim(),
+        whatsapp: wa,
+        role: 'customer'
+      }}
+    });
+    if(error) return authMsg(/already/i.test(error.message) ? 'That username is taken. Try another.' : error.message, true);
+    if(!data.session) return authMsg('Sign-up needs email confirmation turned off in Supabase. Message us on WhatsApp for help.', true);
+    await refreshSession();
+    goToStep(1);
+  });
+
+  document.getElementById('forgot-link').addEventListener('click', e => {
+    e.preventDefault();
+    const u = document.getElementById('li-user').value.trim();
+    window.open(helpLink(`Hi Ride Quick! I forgot my password. My username is ${u || '(type it here)'}.`), '_blank');
+  });
+
+  async function signOut(){
+    await sb.auth.signOut();
+    if(ridesChannel){ sb.removeChannel(ridesChannel); ridesChannel = null; }
+    currentUser = null; myProfile = null;
+    closeRides();
+    document.getElementById('nav-rides').hidden = true;
+    toastMsg('Logged out');
+  }
+
+  // ---- Delivery rate (set in Supabase, table "settings") ----
+  async function loadDeliveryRate(){
+    const { data } = await sb.from('settings').select('value').eq('key', 'delivery_per_km').maybeSingle();
+    if(data && data.value) deliveryPerKm = data.value;
+  }
+
+  // ---- Vehicles: live from Supabase, approved providers only ----
+  async function loadVehiclesFromDB(){
+    const { data, error } = await sb.from('public_vehicles').select('*').order('daily_rate');
+    if(error){ console.warn('Ride Quick: could not load vehicles', error); return; }
+    FLEET = data.map(v => ({
+      id: v.id,
+      name: v.model,
+      available: v.available ? 1 : 0,
+      rate: v.daily_rate,
+      type: /activa|dio|jupiter|access|scooter|scooty/i.test(v.model) ? 'scooter' : 'bike',
+      image: v.image_path
+        ? sb.storage.from('vehicle-photos').getPublicUrl(v.image_path).data.publicUrl
+        : (/activa|dio|jupiter|access/i.test(v.model) ? 'honda-activa-5g.png' : 'royalenfield-bullet.png'),
+      shop: v.shop_name
+    }));
+    renderFleetGrid('modal-fleet-grid');
+    renderSwipeDeck();
+  }
+
+  // ---- Step 2: prefill name and WhatsApp from the account ----
+  function prefillDetails(){
+    if(myProfile){
+      if(!custNameEl.value) custNameEl.value = myProfile.full_name || '';
+      if(!custWaEl.value) custWaEl.value = myProfile.whatsapp || '';
+    }
+    validateCustomerStep();
+  }
+
+  // ---- Step 3: typed locations are placed on the map before continuing ----
+  async function geocodeRishikesh(text){
+    try{
+      const q = encodeURIComponent(`${text}, Rishikesh, Uttarakhand, India`);
+      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=in&q=${q}`);
+      const list = await res.json();
+      if(!list.length) return null;
+      const lat = parseFloat(list[0].lat), lng = parseFloat(list[0].lon);
+      if(lat < 29.9 || lat > 30.3 || lng < 78.1 || lng > 78.5) return null;
+      return { lat, lng };
+    } catch(e){ return null; }
+  }
+  document.getElementById('modal-to-step3').addEventListener('click', async e => {
+    if(!locState.pickup) return;
+    if(locState.pickup.lat == null){
+      const btn = e.currentTarget;
+      btn.classList.add('is-disabled');
+      setLocStatus('<span class="spinner"></span>Finding that place on the map…');
+      const hit = await geocodeRishikesh(locState.pickup.text);
+      btn.classList.remove('is-disabled');
+      if(!hit){
+        setLocStatus('We couldn’t find that place on the map. Try a nearby landmark, or tap “Get my location”.', 'err');
+        return;
+      }
+      locState.pickup = { ...locState.pickup, lat: hit.lat, lng: hit.lng };
+      refreshLocPanel();
+    }
+    goToStep(4);
+  });
+  document.getElementById('modal-back-3').addEventListener('click', () => goToStep(3));
+
+  // ---- Step 4: rent now, delivery added by distance ----
+  function updatePriceAndButton(){
+    const rate = getRateFor(routeState.vehicle);
+    const parsed = parseInt(daysEl.value, 10), days = (!isNaN(parsed) && parsed > 0) ? parsed : 1;
+    routeState.days = days;
+    routeState.total = rate * days;
+    document.getElementById('rate-label').textContent = `${routeState.vehicle || 'Vehicle'} — per day`;
+    document.getElementById('rate-value').textContent = `₹${rate}`;
+    document.getElementById('days-value').textContent = days;
+    document.getElementById('total-value').textContent = `₹${routeState.total} + delivery`;
+    document.querySelector('.price-note').textContent =
+      `Delivery is ₹${deliveryPerKm} per km from the provider’s shop to you. Final total is confirmed on WhatsApp when a provider accepts.`;
+  }
+  daysEl.addEventListener('input', updatePriceAndButton);
+  daysEl.addEventListener('change', () => { const v = parseInt(daysEl.value,10); if(isNaN(v) || v < 1){ daysEl.value = 1; updatePriceAndButton(); } });
+
+  // ---- Send the booking ----
+  modalBookBtn.addEventListener('click', async () => {
+    if(modalBookBtn.classList.contains('is-disabled')) return;
+    updatePriceAndButton();
+    const r = routeState, loc = locState.pickup;
+    if(!currentUser) return bookStatus('Please log in again to book.');
+    if(!loc || loc.lat == null) return bookStatus('Please set your pickup location again.');
+    bookStatusEl.textContent = '';
+    modalBookBtn.classList.add('is-disabled');
+    modalBookBtn.textContent = 'Sending…';
+    const { data: bookingId, error } = await sb.rpc('create_booking', {
+      p_model: r.vehicle,
+      p_days: r.days,
+      p_pickup_text: loc.text,
+      p_lat: loc.lat,
+      p_lng: loc.lng,
+      p_dropoff_text: r.dropoff || '',
+      p_name: r.name,
+      p_whatsapp: r.whatsapp,
+      p_age: Number(r.age),
+      p_id_type: r.idType
+    });
+    modalBookBtn.classList.remove('is-disabled');
+    modalBookBtn.textContent = 'Send booking request';
+    if(error) return bookStatus(error.message);
+    showDone(bookingId);
+    loadMyRides();
+  });
+
+  function showDone(bookingId){
     const r = routeState;
     document.getElementById('done-name').textContent = r.name;
     document.getElementById('done-number').textContent = '+' + r.whatsapp;
     document.getElementById('done-summary').innerHTML =
-      `<div><b>Ride:</b> ${pickEsc(r.vehicle)}</div><div><b>Pickup:</b> ${pickEsc(r.location)}</div><div><b>Duration:</b> ${r.days} day(s)</div><div><b>Estimated total:</b> ₹${r.total}</div>`;
-    document.getElementById('done-wa').href = helpLink(`Hi Ride Quick! I requested a ${r.vehicle} (name: ${r.name}, number: +${r.whatsapp}) more than 5 minutes ago and haven't received a confirmation yet.`);
-    modalBookBtn.classList.remove('is-disabled'); modalBookBtn.textContent = 'Send booking request';
-    trackEvent('booking_submit', {bike: r.vehicle});
+      `<div><b>Ride:</b> ${pickEsc(r.vehicle)}</div>` +
+      `<div><b>Pickup:</b> ${pickEsc(locState.pickup?.text || '')}</div>` +
+      `<div><b>Duration:</b> ${r.days} day(s)</div>` +
+      `<div><b>Booking:</b> #${bookingId}</div>`;
+    document.getElementById('done-wa').href =
+      helpLink(`Hi Ride Quick! My booking #${bookingId} for ${r.vehicle} (${r.name}) is waiting for a provider.`);
     goToStep(5);
   }
-  modalBookBtn.addEventListener('click', async () => {
-    if(modalBookBtn.classList.contains('is-disabled')) return;
-    updatePriceAndButton();
-    const r = routeState;
-    const payload = { name: r.name, age: r.age, bike: r.vehicle, time: r.days + ' day(s)', location: r.location, contact: r.whatsapp,
-      days: r.days, dropoff: r.dropoff || '', idType: ID_LABELS[r.idType] || r.idType, total: r.total };
-    bookStatusEl.className = 'loc-status err'; bookStatusEl.textContent = '';
-    modalBookBtn.classList.add('is-disabled'); modalBookBtn.textContent = 'Sending…';
-    try{
-      if(!BOOKING_ENDPOINT){ if(DEMO){ showDone(); return; } throw new Error('BOOKING_ENDPOINT is empty'); }
-      await fetch(BOOKING_ENDPOINT, { method:'POST', mode:'no-cors', body:new URLSearchParams(payload) });
-      showDone();
-    } catch(err){
-      console.warn('Ride Quick: booking not sent', err);
-      bookStatusEl.innerHTML = `Couldn’t send your request. Please try again, or <a href="${helpLink('Hi Ride Quick! The booking form is not working for me.')}" target="_blank" rel="noopener" style="text-decoration:underline">message us on WhatsApp</a>.`;
-      modalBookBtn.classList.remove('is-disabled'); modalBookBtn.textContent = 'Try again';
-    }
+
+  // ---- My rides panel with live updates ----
+  function openRides(){ document.getElementById('rides-popup').classList.add('open'); loadMyRides(); }
+  function closeRides(){ document.getElementById('rides-popup').classList.remove('open'); }
+
+  function subscribeRides(){
+    if(!currentUser || ridesChannel) return;
+    ridesChannel = sb.channel('my-rides')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'bookings', filter: `customer_id=eq.${currentUser.id}` }, loadMyRides)
+      .subscribe();
+  }
+
+  async function loadMyRides(){
+    if(!currentUser) return;
+    const { data, error } = await sb.from('bookings')
+      .select('id,model,days,total,pickup_text,dropoff_text,status,created_at,providers(shop_name)')
+      .eq('customer_id', currentUser.id)
+      .order('created_at', { ascending: false })
+      .limit(30);
+    if(error) return;
+    data.forEach(b => {
+      if(knownStatus[b.id] && knownStatus[b.id] !== b.status){
+        toastMsg(`${b.model}: ${STATUS_TEXT[b.status] || b.status}`);
+      }
+      knownStatus[b.id] = b.status;
+    });
+    document.getElementById('rides-list').innerHTML = data.length
+      ? data.map(rideCard).join('')
+      : '<p class="muted">No bookings yet. Tap Book a ride to get started.</p>';
+  }
+
+  function rideCard(b){
+    const shop = b.providers?.shop_name ? ` · ${pickEsc(b.providers.shop_name)}` : '';
+    const price = b.total ? `₹${b.total} total` : 'Final price confirmed when a provider accepts';
+    return `<div class="ride-card">
+      <div class="ride-top"><b>${pickEsc(b.model)}</b>${shop}</div>
+      <div class="muted">${b.days} day(s) · ${price}</div>
+      <div class="muted">Pickup: ${pickEsc(b.pickup_text || '—')}</div>
+      <div class="muted">Drop-off: ${pickEsc(b.dropoff_text || '—')}</div>
+      <div class="ride-status">${pickEsc(STATUS_TEXT[b.status] || b.status)}</div>
+    </div>`;
+  }
+
+  // ---- Wire up the buttons ----
+  ['open-booking-hero','open-booking-banner','nav-whatsapp'].forEach(id => {
+    const el = document.getElementById(id);
+    if(el) el.addEventListener('click', e => { e.preventDefault(); openBooking(); });
   });
+  document.getElementById('nav-rides').addEventListener('click', openRides);
+  document.getElementById('rides-close').addEventListener('click', closeRides);
+  document.getElementById('rides-popup').addEventListener('click', e => { if(e.target.id === 'rides-popup') closeRides(); });
+  document.getElementById('signout-btn').addEventListener('click', signOut);
+  document.getElementById('auth-tab-login').addEventListener('click', () => setAuthTab('login'));
+  document.getElementById('auth-tab-signup').addEventListener('click', () => setAuthTab('signup'));
 
   // Initialize
   setupAgeDropdown();
-  loadFleetFromSheet();
   refreshWhatsAppLinks();
-  renderSwipeDeck();
+  initAuth();
+  loadVehiclesFromDB();
   
   // Setup deck navigation
   function updateDeckCounter() {
@@ -1473,7 +1740,8 @@
   // ---- Swipe deck: draggable vehicle cards in the hero, cycles continuously ----
   function renderSwipeDeck(){
     const deck = document.getElementById('swipe-deck');
-    if(!deck || !FLEET.length) return;
+    if(!deck) return;
+    if(!FLEET.length){ deck.innerHTML = '<p class="muted" style="color:#F6EFE3">No vehicles listed right now.</p>'; return; }
 
     deckOrder = FLEET.map((_, i) => i); // indexes into FLEET, front card = deckOrder[0]
 
@@ -1504,7 +1772,8 @@
             e.stopPropagation();
             if(v.available <= 0) return;
             routeState.vehicle = v.name;
-            goToStep(2);
+            if(currentUser) goToStep(2);
+            else { setAuthTab('login'); showStep('step-auth'); }
           });
         }
         deck.appendChild(card);
