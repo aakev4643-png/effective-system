@@ -19,12 +19,13 @@
   .muted{color:var(--soft);font-size:.88rem}
   .banner{background:rgba(232,135,30,.14);border:1px solid rgba(232,135,30,.4);border-radius:14px;padding:14px 16px;margin-bottom:18px;font-size:.92rem}
   .tabs{display:flex;gap:8px;margin-bottom:16px}
-  .tab{flex:1;padding:10px;border:0;border-radius:100px;background:var(--sand2);font-weight:600;cursor:pointer}
+  .tab{flex:1;padding:10px;border:0;border-radius:100px;background:var(--sand2);font-weight:600;cursor:pointer;font:inherit}
   .tab.active{background:var(--teal);color:var(--sand)}
   label{display:block;font-size:.82rem;font-weight:600;margin-bottom:12px}
-  input,select{display:block;width:100%;margin-top:6px;padding:11px 12px;border:1.5px solid var(--line);border-radius:12px;font:inherit;background:#fff}
+  input,select{display:block;width:100%;margin-top:6px;padding:11px 12px;border:1.5px solid var(--line);border-radius:12px;font:inherit;background:#fff;color:var(--ink)}
   input:focus,select:focus{outline:none;border-color:var(--teal2)}
-  .btn{background:var(--saffron);color:#241300;border:0;border-radius:100px;padding:11px 20px;font-weight:700;cursor:pointer;font:inherit;font-weight:700}
+  input[readonly]{background:var(--sand2)}
+  .btn{background:var(--saffron);color:#241300;border:0;border-radius:100px;padding:11px 20px;font:inherit;font-weight:700;cursor:pointer}
   .btn:disabled{opacity:.5;cursor:wait}
   .btn.ghost{background:transparent;border:1.5px solid var(--teal);color:var(--teal)}
   .btn.danger{background:var(--red);color:#fff}
@@ -40,12 +41,19 @@
   .vtitle{font-family:'Fraunces',serif;font-size:1.1rem;font-weight:600;margin-bottom:6px}
   .toggle{display:flex;align-items:center;gap:8px;font-weight:600;margin-bottom:8px} .toggle input{width:auto;margin:0}
   .vcard .row label{flex:1;min-width:110px;margin:0}
-  .vcard input[type=number]{width:100%}
   #map{height:300px;border-radius:14px;margin-top:14px;border:1px solid var(--line)}
   .popup{position:fixed;right:16px;bottom:16px;left:16px;max-width:420px;margin-left:auto;background:#fff;border:2px solid var(--saffron);border-radius:18px;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,.25);z-index:50}
   .pop-title{font-family:'Fraunces',serif;font-size:1.05rem;margin-bottom:4px;color:var(--teal2)}
   .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--teal);color:var(--sand);padding:12px 18px;border-radius:12px;font-size:.9rem;z-index:60;box-shadow:0 10px 30px rgba(0,0,0,.25);max-width:90vw}
   .toast.err{background:var(--red)}
+  .loc-status{margin:8px 0 14px;padding:10px 12px;border-radius:12px;font-size:.88rem;display:none;line-height:1.45}
+  .loc-status.show{display:block}
+  .loc-status.info{background:rgba(232,135,30,.14);border:1px solid rgba(232,135,30,.4)}
+  .loc-status.ok{background:rgba(20,92,93,.1);border:1px solid rgba(20,92,93,.35);color:#0B3D3E;font-weight:600}
+  .loc-status.err{background:rgba(179,51,34,.08);border:1px solid rgba(179,51,34,.3);color:#B33322}
+  .spin{display:inline-block;width:13px;height:13px;border:2px solid var(--line);border-top-color:var(--saffron);border-radius:50%;animation:spin .8s linear infinite;vertical-align:-2px;margin-right:8px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .rate-note{font-size:.85rem;color:var(--teal2);background:rgba(20,92,93,.08);border-radius:12px;padding:10px 12px;margin-bottom:14px}
   @media (max-width:560px){ .vcard{grid-template-columns:1fr} .vcard img,.noimg{width:100%;height:160px} }
 </style>
 </head>
@@ -112,27 +120,34 @@
 
     <div class="card" id="add-card">
       <h2>Add a vehicle</h2>
+      <div class="rate-note" id="rate-note">Delivery is charged per km between your shop and the customer.</div>
       <form id="vehicle-form">
-        <label>Model
-          <select id="v-model" required>
-            <option value="Royal Enfield Bullet 350">Royal Enfield Bullet 350</option>
-            <option value="Honda Activa 5G">Honda Activa 5G</option>
-            <option value="Harley-Davidson">Harley-Davidson</option>
-          </select>
+        <label>Bike or scooter name
+          <input id="v-model" list="model-suggestions" required maxlength="60"
+                 placeholder="e.g. Royal Enfield Classic 350" autocomplete="off">
+          <datalist id="model-suggestions">
+            <option value="Royal Enfield Bullet 350">
+            <option value="Royal Enfield Classic 350">
+            <option value="Royal Enfield Himalayan">
+            <option value="Honda Activa 5G">
+            <option value="Honda Activa 6G">
+            <option value="Honda Dio">
+            <option value="TVS Jupiter">
+            <option value="Suzuki Access 125">
+            <option value="Harley-Davidson">
+          </datalist>
         </label>
-        <div class="row">
-          <label style="flex:1">Rate per day (₹) <input id="v-rate" type="number" min="0" required></label>
-          <label style="flex:1">Delivery fee (₹) <input id="v-fee" type="number" min="0" value="0" required></label>
-        </div>
+        <label>Rate per day (₹) <input id="v-rate" type="number" min="0" required></label>
         <label>Area <input id="v-area" placeholder="e.g. Laxman Jhula"></label>
         <div class="row">
           <label style="flex:1">Latitude <input id="v-lat" readonly></label>
           <label style="flex:1">Longitude <input id="v-lng" readonly></label>
         </div>
-        <div class="row" style="margin-bottom:14px">
+        <div class="row">
           <button type="button" id="v-locate" class="btn ghost small">Use my current location</button>
-          <span class="muted">Stand at your hub and tap this.</span>
+          <span class="muted">Stand at your shop and tap this.</span>
         </div>
+        <div id="loc-status" class="loc-status"></div>
         <label>Photo (max 5 MB) <input id="v-photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
         <button class="btn" type="submit">Add vehicle</button>
       </form>
@@ -146,7 +161,7 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
   // ---- CONFIG ----
-  const SUPABASE_URL = 'https://egvqerreuscixxwbqhxj.supabase.co';   // e.g. https://xxxx.supabase.co
+  const SUPABASE_URL = 'https://egvqerreuscixxwbqhxj.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_yhKIEefR1pR-7tvc2XCdPA_HjN5UlBm';
   const MAX_PHOTO = 5 * 1024 * 1024;
 
@@ -155,6 +170,7 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
   let user = null, provider = null, map = null, mapMarker = null, realtimeOn = false;
+  let deliveryPerKm = 35;
   const seen = new Set();
 
   function toast(msg, isErr){
@@ -229,9 +245,17 @@
       return showAuth();
     }
     provider = prov;
+    await loadSettings();
     showDashboard();
     if(provider.approved) await loadAll();
     subscribeRealtime();
+  }
+
+  // ---- SETTINGS (delivery rate set by Ride Quick) ----
+  async function loadSettings(){
+    const { data } = await sb.from('settings').select('value').eq('key', 'delivery_per_km').maybeSingle();
+    if(data && data.value) deliveryPerKm = data.value;
+    $('rate-note').textContent = `Delivery is charged at ₹${deliveryPerKm} per km between your shop and the customer. Set your daily rate below.`;
   }
 
   // ---- LOADERS ----
@@ -254,7 +278,7 @@
   function requestCard(r){
     return `<div class="req">
       <div><b>${esc(r.model)}</b> · ${r.days} day(s)<br>
-        <span class="muted">₹${r.price} total · ${(r.distance_m / 1000).toFixed(1)} km from customer</span></div>
+        <span class="muted">₹${r.price} total (rent + delivery) · ${(r.distance_m / 1000).toFixed(1)} km from customer</span></div>
       <div class="row">
         <button class="btn small" data-act="accept" data-id="${r.booking_id}">Accept</button>
         <button class="btn ghost small" data-act="decline" data-id="${r.booking_id}">Decline</button>
@@ -310,9 +334,9 @@
           <span>${v.available ? 'Available' : 'Unavailable'}</span></label>
         <div class="row">
           <label>Rate per day (₹)<input type="number" min="0" class="v-rate" value="${v.daily_rate}"></label>
-          <label>Delivery fee (₹)<input type="number" min="0" class="v-fee" value="${v.delivery_fee}"></label>
         </div>
-        <div class="row" style="margin-top:6px">
+        <div class="muted" style="margin-top:4px">Delivery: ₹${deliveryPerKm} per km (set by Ride Quick)</div>
+        <div class="row" style="margin-top:8px">
           <button class="btn small v-save">Save price</button>
           <button class="btn ghost small v-photo">Change photo</button>
           <button class="btn danger small v-del">Delete</button>
@@ -358,7 +382,7 @@
     if(act !== 'map'){ await loadRequests(); await loadAccepted(); }
   });
 
-  // ---- MAP: customer's exact pickup point (only visible after you accept) ----
+  // ---- MAP: customer's pickup point (only visible after you accept) ----
   function showMap(b){
     if(!b.pickup_lat || !b.pickup_lng) return toast('No location was shared for this booking', true);
     $('map').hidden = false;
@@ -415,10 +439,9 @@
     const id = Number(card.dataset.id);
 
     if(e.target.classList.contains('v-save')){
-      const { error } = await sb.from('vehicles').update({
-        daily_rate: Number(card.querySelector('.v-rate').value),
-        delivery_fee: Number(card.querySelector('.v-fee').value)
-      }).eq('id', id);
+      const rate = Number(card.querySelector('.v-rate').value);
+      if(isNaN(rate) || rate < 0) return toast('Enter a valid rate', true);
+      const { error } = await sb.from('vehicles').update({ daily_rate: rate }).eq('id', id);
       return toast(error ? error.message : 'Price saved', !!error);
     }
     if(e.target.classList.contains('v-photo')) return card.querySelector('.v-file').click();
@@ -430,32 +453,61 @@
     }
   });
 
-  // ---- ADD VEHICLE ----
-  $('v-locate').onclick = () => navigator.geolocation.getCurrentPosition(
-    p => {
-      $('v-lat').value = p.coords.latitude.toFixed(6);
-      $('v-lng').value = p.coords.longitude.toFixed(6);
-      toast('Location set');
-    },
-    () => toast('Could not get location. Allow location access and try again.', true),
-    { enableHighAccuracy: true, timeout: 20000 }
-  );
+  // ---- LOCATION: clear feedback for every step ----
+  function showLocStatus(html, type){
+    const el = $('loc-status');
+    el.className = 'loc-status show ' + type;
+    el.innerHTML = html;
+  }
 
+  $('v-locate').onclick = () => {
+    const btn = $('v-locate');
+    if(!navigator.geolocation){
+      return showLocStatus('This browser can’t share location. Please open this page in Chrome or Safari.', 'err');
+    }
+    btn.disabled = true;
+    showLocStatus('<span class="spin"></span>Finding your location. If your phone asks, tap <b>Allow</b>, then wait a few seconds…', 'info');
+
+    navigator.geolocation.getCurrentPosition(
+      p => {
+        btn.disabled = false;
+        const lat = p.coords.latitude.toFixed(6), lng = p.coords.longitude.toFixed(6);
+        $('v-lat').value = lat;
+        $('v-lng').value = lng;
+        showLocStatus(`✓ Location saved: ${lat}, ${lng}. Tap "Add vehicle" to list it.`, 'ok');
+      },
+      err => {
+        btn.disabled = false;
+        if(err.code === 1){
+          showLocStatus('<b>Location is blocked for this site.</b><br>Tap the lock icon (or ⓘ) next to the address bar, choose <b>Location → Allow</b>, then reload the page and try again.', 'err');
+        } else if(err.code === 2){
+          showLocStatus('<b>Your phone couldn’t find your location.</b><br>Turn on Location (GPS) in your phone settings, then try again.', 'err');
+        } else {
+          showLocStatus('<b>Finding your location took too long.</b><br>Move somewhere with a clear view of the sky and try again.', 'err');
+        }
+      },
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }
+    );
+  };
+
+  // ---- ADD VEHICLE ----
   $('vehicle-form').onsubmit = async e => {
     e.preventDefault();
     const form = e.target, file = $('v-photo').files[0];
     if(file && file.size > MAX_PHOTO) return toast('Photo must be under 5 MB', true);
     const lat = parseFloat($('v-lat').value), lng = parseFloat($('v-lng').value);
-    if(isNaN(lat) || isNaN(lng)) return toast('Tap "Use my current location" first', true);
+    if(isNaN(lat) || isNaN(lng)){
+      showLocStatus('<b>Set your shop location first.</b> Tap "Use my current location" and allow access.', 'err');
+      return;
+    }
 
     const btn = form.querySelector('button[type=submit]');
     btn.disabled = true;
     try{
       const { data: row, error } = await sb.from('vehicles').insert({
         provider_id: user.id,
-        model: $('v-model').value,
+        model: $('v-model').value.trim(),
         daily_rate: Number($('v-rate').value),
-        delivery_fee: Number($('v-fee').value),
         area: $('v-area').value.trim(),
         lat, lng, available: true
       }).select().single();
@@ -469,6 +521,8 @@
       toast('Vehicle added');
       form.reset();
       $('v-lat').value = ''; $('v-lng').value = '';
+      showLocStatus('', '');
+      $('loc-status').className = 'loc-status';
       await loadVehicles();
     } catch(err){
       toast(err.message, true);
