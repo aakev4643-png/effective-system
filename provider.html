@@ -17,6 +17,8 @@
   .wrap{max-width:760px;margin:0 auto;padding:20px}
   .card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px;margin-bottom:18px;box-shadow:0 8px 24px rgba(11,61,62,.06)}
   .muted{color:var(--soft);font-size:.88rem}
+  .who{background:var(--teal);color:var(--sand);border-radius:16px;padding:14px 18px;margin-bottom:18px;font-size:.95rem}
+  .who b{font-family:'Fraunces',serif;font-size:1.1rem}
   .banner{background:rgba(232,135,30,.14);border:1px solid rgba(232,135,30,.4);border-radius:14px;padding:14px 16px;margin-bottom:18px;font-size:.92rem}
   .tabs{display:flex;gap:8px;margin-bottom:16px}
   .tab{flex:1;padding:10px;border:0;border-radius:100px;background:var(--sand2);font-weight:600;cursor:pointer;font:inherit}
@@ -39,7 +41,14 @@
   .vcard img,.noimg{width:140px;height:110px;object-fit:cover;border-radius:12px;background:var(--sand2)}
   .noimg{display:flex;align-items:center;justify-content:center;font-size:.8rem;color:var(--soft)}
   .vtitle{font-family:'Fraunces',serif;font-size:1.1rem;font-weight:600;margin-bottom:6px}
-  .toggle{display:flex;align-items:center;gap:8px;font-weight:600;margin-bottom:8px} .toggle input{width:auto;margin:0}
+  .switch-row{display:flex;align-items:center;gap:12px;font-weight:600;margin-bottom:10px;cursor:pointer}
+  .switch{position:relative;display:inline-block;width:52px;height:30px;flex-shrink:0}
+  .switch input{opacity:0;width:0;height:0;margin:0;position:absolute}
+  .slider{position:absolute;inset:0;background:#B8B2A3;border-radius:30px;transition:.2s}
+  .slider::before{content:"";position:absolute;width:24px;height:24px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+  .switch input:checked + .slider{background:var(--teal2)}
+  .switch input:checked + .slider::before{transform:translateX(22px)}
+  .switch input:focus-visible + .slider{outline:2px solid var(--saffron)}
   .vcard .row label{flex:1;min-width:110px;margin:0}
   #map{height:300px;border-radius:14px;margin-top:14px;border:1px solid var(--line)}
   .popup{position:fixed;right:16px;bottom:16px;left:16px;max-width:420px;margin-left:auto;background:#fff;border:2px solid var(--saffron);border-radius:18px;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,.25);z-index:50}
@@ -95,6 +104,8 @@
 
   <!-- DASHBOARD -->
   <section id="dash-view" hidden>
+    <div class="who" id="who"></div>
+
     <div id="pending-banner" class="banner" hidden>
       Your account is waiting for approval. You'll be able to add vehicles and receive requests once we've approved it.
     </div>
@@ -115,6 +126,7 @@
 
     <div class="card">
       <h2>Your vehicles</h2>
+      <p class="muted" style="margin-top:-6px;margin-bottom:12px">Switch a vehicle off if it's rented out offline or unavailable. Customers stop seeing it straight away.</p>
       <div id="vehicles"></div>
     </div>
 
@@ -172,13 +184,14 @@
   let user = null, provider = null, map = null, mapMarker = null, realtimeOn = false;
   let deliveryPerKm = 35;
   const seen = new Set();
+  const onWaySeen = new Set();
 
   function toast(msg, isErr){
     const t = document.createElement('div');
     t.className = 'toast' + (isErr ? ' err' : '');
     t.textContent = msg;
     document.body.appendChild(t);
-    setTimeout(() => t.remove(), 3500);
+    setTimeout(() => t.remove(), 4000);
   }
   const emailFor = username => `${username.trim().toLowerCase()}@ridequick.local`;
 
@@ -245,10 +258,16 @@
       return showAuth();
     }
     provider = prov;
-    await loadSettings();
+    await Promise.all([loadSettings(), loadIdentity()]);
     showDashboard();
     if(provider.approved) await loadAll();
     subscribeRealtime();
+  }
+
+  // ---- IDENTITY: shop, owner name and username at the top ----
+  async function loadIdentity(){
+    const { data } = await sb.from('profiles').select('full_name,username').eq('id', user.id).maybeSingle();
+    $('who').innerHTML = `<b>${esc(provider.shop_name)}</b><br>Owner: ${esc(data?.full_name || '—')} · Username: @${esc(data?.username || '—')}`;
   }
 
   // ---- SETTINGS (delivery rate set by Ride Quick) ----
@@ -276,9 +295,12 @@
   }
 
   function requestCard(r){
+    const where = r.fulfilment === 'pickup'
+      ? 'Customer comes to your shop (no delivery)'
+      : `${(r.distance_m / 1000).toFixed(1)} km delivery`;
     return `<div class="req">
       <div><b>${esc(r.model)}</b> · ${r.days} day(s)<br>
-        <span class="muted">₹${r.price} total (rent + delivery) · ${(r.distance_m / 1000).toFixed(1)} km from customer</span></div>
+        <span class="muted">₹${r.price} total · ${where}</span></div>
       <div class="row">
         <button class="btn small" data-act="accept" data-id="${r.booking_id}">Accept</button>
         <button class="btn ghost small" data-act="decline" data-id="${r.booking_id}">Decline</button>
@@ -294,21 +316,34 @@
   async function loadAccepted(){
     if(!provider?.approved) return;
     const { data, error } = await sb.from('bookings')
-      .select('id,model,days,total,pickup_text,pickup_lat,pickup_lng,dropoff_text,status,accepted_at')
+      .select('id,model,days,total,pickup_text,pickup_lat,pickup_lng,dropoff_text,status,accepted_at,fulfilment,customer_on_way_at,customer_name,customer_whatsapp')
       .eq('provider_id', user.id)
       .in('status', ['accepted','active'])
       .order('accepted_at', { ascending: false });
     if(error) return toast(error.message, true);
+    data.forEach(b => {
+      if(b.customer_on_way_at && !onWaySeen.has(b.id)){
+        onWaySeen.add(b.id);
+        toast(`${b.customer_name || 'A customer'} is on the way to your shop.`);
+      }
+    });
     $('accepted').innerHTML = data.length
       ? data.map(acceptedCard).join('')
       : '<p class="muted">No active bookings.</p>';
   }
 
   function acceptedCard(b){
+    const option = b.fulfilment === 'pickup' ? 'Customer picks up at your shop' : 'Deliver to the customer';
+    const onWay = b.customer_on_way_at ? ' <span class="pill" style="background:rgba(232,135,30,.25)">Customer on the way</span>' : '';
+    const wa = b.customer_whatsapp
+      ? ` · <a href="https://wa.me/${esc(b.customer_whatsapp)}" target="_blank" rel="noopener" style="color:var(--teal2);font-weight:600">WhatsApp</a>`
+      : '';
     return `<div class="req">
       <div><b>${esc(b.model)}</b> · ${b.days} day(s) · ₹${b.total}<br>
-        <span class="muted">Pickup: ${esc(b.pickup_text || '—')}<br>Drop-off: ${esc(b.dropoff_text || '—')}</span><br>
-        <span class="pill">${esc(b.status)}</span></div>
+        <span class="muted">${esc(option)}<br>
+        Customer: ${esc(b.customer_name || '—')}${wa}<br>
+        Location: ${esc(b.pickup_text || '—')}</span><br>
+        <span class="pill">${esc(b.status)}</span>${onWay}</div>
       <div class="row">
         <button class="btn small" data-act="map" data-id="${b.id}">Show on map</button>
         ${b.status === 'accepted' ? `<button class="btn ghost small" data-act="status" data-to="active" data-id="${b.id}">Start ride</button>` : ''}
@@ -330,8 +365,10 @@
       ${img ? `<img src="${img}" alt="${esc(v.model)}">` : '<div class="noimg">No photo</div>'}
       <div>
         <div class="vtitle">${esc(v.model)}</div>
-        <label class="toggle"><input type="checkbox" class="v-avail" ${v.available ? 'checked' : ''}>
-          <span>${v.available ? 'Available' : 'Unavailable'}</span></label>
+        <label class="switch-row">
+          <span class="switch"><input type="checkbox" class="v-avail" ${v.available ? 'checked' : ''}><span class="slider"></span></span>
+          <span class="sw-text">${v.available ? 'Available' : 'Unavailable'}</span>
+        </label>
         <div class="row">
           <label>Rate per day (₹)<input type="number" min="0" class="v-rate" value="${v.daily_rate}"></label>
         </div>
@@ -393,13 +430,13 @@
     }
     if(mapMarker) mapMarker.remove();
     mapMarker = L.marker([b.pickup_lat, b.pickup_lng]).addTo(map)
-      .bindPopup(`<b>${esc(b.model)}</b><br>Customer pickup<br>${esc(b.pickup_text || '')}`).openPopup();
+      .bindPopup(`<b>${esc(b.model)}</b><br>Customer location<br>${esc(b.pickup_text || '')}`).openPopup();
     map.setView([b.pickup_lat, b.pickup_lng], 15);
     setTimeout(() => map.invalidateSize(), 50);
     $('directions').href = `https://www.google.com/maps/dir/?api=1&destination=${b.pickup_lat},${b.pickup_lng}`;
   }
 
-  // ---- VEHICLES: availability, price, photo, delete ----
+  // ---- VEHICLES: availability switch, price, photo, delete ----
   async function uploadPhoto(file){
     const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
     const path = `${user.id}/${Date.now()}-${safe}`;
@@ -414,9 +451,14 @@
     const id = Number(card.dataset.id);
 
     if(e.target.classList.contains('v-avail')){
-      const { error } = await sb.from('vehicles').update({ available: e.target.checked }).eq('id', id);
-      if(error) return toast(error.message, true);
-      card.querySelector('.toggle span').textContent = e.target.checked ? 'Available' : 'Unavailable';
+      const on = e.target.checked;
+      const { error } = await sb.from('vehicles').update({ available: on }).eq('id', id);
+      if(error){
+        e.target.checked = !on;
+        return toast(error.message, true);
+      }
+      card.querySelector('.sw-text').textContent = on ? 'Available' : 'Unavailable';
+      toast(on ? 'Marked as available' : 'Marked as unavailable. Customers won’t see it.');
     }
 
     if(e.target.classList.contains('v-file')){
@@ -531,7 +573,7 @@
     }
   };
 
-  // ---- LIVE UPDATES: new requests and status changes appear without refresh ----
+  // ---- LIVE UPDATES: new requests, acceptances and "on the way" alerts ----
   function subscribeRealtime(){
     if(realtimeOn || !provider?.approved) return;
     realtimeOn = true;
