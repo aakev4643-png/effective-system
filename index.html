@@ -739,6 +739,10 @@
   .ride-status{margin-top:10px; font-weight:700; color:var(--teal-mid); font-size:.9rem;}
   .toast{position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:var(--teal-deep); color:var(--sand); padding:12px 18px; border-radius:12px; font-size:.9rem; z-index:300; max-width:90vw; box-shadow:0 10px 30px rgba(0,0,0,.25);}
   .toast.err{background:#B33322;}
+  .ful-grid{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px;}
+  .ful-type{border:1.5px solid var(--line); background:#fff; border-radius:16px; padding:14px 12px; font-weight:700; font-size:.92rem; cursor:pointer; color:var(--ink); text-align:left; font-family:'Work Sans',sans-serif; transition:all .2s ease;}
+  .ful-type small{display:block; font-weight:400; font-size:.78rem; color:var(--ink-soft); margin-top:6px; line-height:1.4;}
+  .ful-type.active{border-color:var(--saffron); background:rgba(232,135,30,.1);}
 </style>
 </head>
 <body>
@@ -852,6 +856,16 @@
   </div>
 </div>
 
+<div class="rides-popup" id="confirm-popup" aria-hidden="true">
+  <div class="rides-panel" role="dialog" aria-label="Booking update">
+    <button type="button" class="map-close" id="confirm-close" aria-label="Close">✕</button>
+    <div class="modal-step-label mono">BOOKING UPDATE</div>
+    <h3 id="confirm-title"></h3>
+    <div id="confirm-body"></div>
+    <div id="confirm-actions" style="margin-top:14px"></div>
+  </div>
+</div>
+
 <!-- ================= BOOKING MODAL ================= -->
 <div class="modal-overlay" id="booking-modal" aria-hidden="true">
   <div class="modal-panel" role="dialog" aria-modal="true" aria-label="Book a bike">
@@ -925,12 +939,12 @@
 
     <div class="modal-step" id="step-location" hidden>
       <div class="modal-step-label mono">STEP 3 OF 4</div>
-      <h3>Pickup &amp; drop-off</h3>
-      <div class="loc-type-toggle">
-        <button type="button" class="loc-type active" data-type="pickup">Pickup</button>
-        <button type="button" class="loc-type" data-type="dropoff">Drop-off</button>
+      <h3>How do you want your vehicle?</h3>
+      <div class="ful-grid">
+        <button type="button" class="ful-type" id="ful-pickup">🏪 Pick up at shop<small>No delivery fee. We'll show you where the shop is.</small></button>
+        <button type="button" class="ful-type" id="ful-delivery">🛵 Deliver to me<small>Delivery is charged by distance.</small></button>
       </div>
-      <p class="loc-panel-label" id="loc-panel-label">Where should we pick up your vehicle?</p>
+      <p class="loc-panel-label" id="loc-panel-label">Where are you now? We use this to find the nearest shop.</p>
       <div class="loc-options">
         <button type="button" class="loc-option" id="loc-manual-btn">✍️ Enter location manually</button>
         <button type="button" class="loc-option" id="loc-gps-btn">📍 Get my location</button>
@@ -940,7 +954,6 @@
       <div class="loc-help" id="loc-help" hidden></div>
       <div class="loc-summary">
         <div><b>Pickup:</b> <span id="sum-pickup">Not set</span></div>
-        <div><b>Drop-off:</b> <span id="sum-dropoff">Not set (optional)</span></div>
       </div>
       <div class="modal-step-actions">
         <button type="button" class="btn-secondary" id="modal-back-1">← Back</button>
@@ -965,7 +978,7 @@
     <div class="modal-step" id="step-done" hidden>
       <div class="modal-step-label mono">REQUEST RECEIVED</div>
       <h3>Thank you for booking, <span id="done-name"></span>!</h3>
-      <p class="modal-step-sub">Please give us at least 5 minutes while we check availability. We'll confirm on WhatsApp at <b id="done-number"></b>.</p>
+      <p class="modal-step-sub">Waiting for a provider to accept. You'll see the confirmation here as soon as one does. We'll also message you on WhatsApp at <b id="done-number"></b>.</p>
       <div class="loc-summary" id="done-summary"></div>
       <p class="modal-step-sub" style="margin:18px 0 12px;">Haven’t heard back after 5 minutes, or have a question? Message us on WhatsApp.</p>
       <a class="btn-primary" id="done-wa" target="_blank" rel="noopener" style="width:100%;justify-content:center;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M17.5 14.4c-.3-.1-1.6-.8-1.9-.9-.3-.1-.4-.1-.6.1-.2.3-.7.9-.8 1-.2.2-.3.2-.5.1-.3-.1-1.2-.4-2.3-1.4-.8-.7-1.4-1.7-1.6-1.9-.2-.3 0-.4.1-.6.1-.1.3-.3.4-.5.1-.1.2-.3.2-.4.1-.2 0-.3 0-.5-.1-.1-.6-1.4-.8-1.9-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.3.3-1 1-1 2.4s1 2.8 1.2 3c.1.2 2 3.1 4.9 4.3.7.3 1.2.5 1.6.6.7.2 1.3.2 1.8.1.5-.1 1.6-.7 1.9-1.3.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z" fill="#241300"/><path d="M12 2C6.5 2 2 6.5 2 12c0 1.9.5 3.6 1.4 5.2L2 22l4.9-1.3c1.5.8 3.3 1.3 5.1 1.3 5.5 0 10-4.5 10-10S17.5 2 12 2zm0 18.2c-1.7 0-3.3-.5-4.7-1.3l-.3-.2-3 .8.8-2.9-.2-.3C3.7 15 3.2 13.5 3.2 12c0-4.8 3.9-8.7 8.7-8.7s8.7 3.9 8.7 8.7-3.8 8.9-8.6 8.9z" fill="#241300"/></svg> <span id="done-wa-label">Contact us on WhatsApp</span></a>
@@ -1176,8 +1189,7 @@
 
   function renderLocSummary(){
     document.getElementById('sum-pickup').textContent = locState.pickup ? locState.pickup.text : 'Not set';
-    document.getElementById('sum-dropoff').textContent = locState.dropoff ? locState.dropoff.text : 'Not set (optional)';
-    document.getElementById('modal-to-step3').classList.toggle('is-disabled', !locState.pickup);
+    document.getElementById('modal-to-step3').classList.toggle('is-disabled', !(locState.pickup && routeState.fulfilment));
     routeState.location = locState.pickup ? locState.pickup.text : null;
     routeState.dropoff = locState.dropoff ? locState.dropoff.text : null;
   }
@@ -1222,12 +1234,14 @@
     renderLocSummary();
   }
 
-  document.querySelectorAll('.loc-type').forEach(btn => {
-    btn.addEventListener('click', () => {
-      locState.type = btn.dataset.type;
-      refreshLocPanel();
-    });
-  });
+  function setFulfilment(f){
+    routeState.fulfilment = f;
+    document.getElementById('ful-pickup').classList.toggle('active', f === 'pickup');
+    document.getElementById('ful-delivery').classList.toggle('active', f === 'delivery');
+    renderLocSummary();
+  }
+  document.getElementById('ful-pickup').addEventListener('click', () => setFulfilment('pickup'));
+  document.getElementById('ful-delivery').addEventListener('click', () => setFulfilment('delivery'));
 
   document.getElementById('loc-manual-btn').addEventListener('click', () => {
     setLocOptionActive('manual');
@@ -1578,7 +1592,7 @@
     } catch(e){ return null; }
   }
   document.getElementById('modal-to-step3').addEventListener('click', async e => {
-    if(!locState.pickup) return;
+    if(!locState.pickup || !routeState.fulfilment) return;
     if(locState.pickup.lat == null){
       const btn = e.currentTarget;
       btn.classList.add('is-disabled');
@@ -1605,9 +1619,11 @@
     document.getElementById('rate-label').textContent = `${routeState.vehicle || 'Vehicle'} — per day`;
     document.getElementById('rate-value').textContent = `₹${rate}`;
     document.getElementById('days-value').textContent = days;
-    document.getElementById('total-value').textContent = `₹${routeState.total} + delivery`;
-    document.querySelector('.price-note').textContent =
-      `Delivery is ₹${deliveryPerKm} per km from the provider’s shop to you. Final total is confirmed on WhatsApp when a provider accepts.`;
+    const isDelivery = routeState.fulfilment === 'delivery';
+    document.getElementById('total-value').textContent = isDelivery ? `₹${routeState.total} + delivery` : `₹${routeState.total}`;
+    document.querySelector('.price-note').textContent = isDelivery
+      ? `Delivery is ₹${deliveryPerKm} per km from the provider’s shop to you. Final total is confirmed on WhatsApp when a provider accepts.`
+      : 'Pick up at the shop: no delivery fee. The shop’s location is shown to you once a provider accepts.';
   }
   daysEl.addEventListener('input', updatePriceAndButton);
   daysEl.addEventListener('change', () => { const v = parseInt(daysEl.value,10); if(isNaN(v) || v < 1){ daysEl.value = 1; updatePriceAndButton(); } });
@@ -1632,7 +1648,8 @@
       p_name: r.name,
       p_whatsapp: r.whatsapp,
       p_age: Number(r.age),
-      p_id_type: r.idType
+      p_id_type: r.idType,
+      p_fulfilment: r.fulfilment || 'delivery'
     });
     modalBookBtn.classList.remove('is-disabled');
     modalBookBtn.textContent = 'Send booking request';
@@ -1647,6 +1664,7 @@
     document.getElementById('done-number').textContent = '+' + r.whatsapp;
     document.getElementById('done-summary').innerHTML =
       `<div><b>Ride:</b> ${pickEsc(r.vehicle)}</div>` +
+      `<div><b>Option:</b> ${routeState.fulfilment === 'pickup' ? 'Pick up at shop' : 'Deliver to me'}</div>` +
       `<div><b>Pickup:</b> ${pickEsc(locState.pickup?.text || '')}</div>` +
       `<div><b>Duration:</b> ${r.days} day(s)</div>` +
       `<div><b>Booking:</b> #${bookingId}</div>`;
@@ -1666,17 +1684,72 @@
       .subscribe();
   }
 
+  // ---- Confirmation popup: shown when a provider accepts ----
+  function openConfirm(title, bodyHtml, actionsHtml){
+    document.getElementById('confirm-title').textContent = title;
+    document.getElementById('confirm-body').innerHTML = bodyHtml;
+    document.getElementById('confirm-actions').innerHTML = actionsHtml || '';
+    document.getElementById('confirm-popup').classList.add('open');
+  }
+  function closeConfirm(){ document.getElementById('confirm-popup').classList.remove('open'); }
+  document.getElementById('confirm-close').addEventListener('click', closeConfirm);
+  document.getElementById('confirm-popup').addEventListener('click', e => { if(e.target.id === 'confirm-popup') closeConfirm(); });
+
+  async function showAcceptedConfirmation(b){
+    if(b.fulfilment === 'pickup'){
+      const { data } = await sb.rpc('my_booking_shop', { p_booking: b.id });
+      const shop = data && data[0];
+      const shopName = shop?.shop_name || b.providers?.shop_name || 'the shop';
+      openConfirm(
+        'Your booking is confirmed',
+        `<p>Thank you for waiting! Your booking has been confirmed. Please head to <b>${pickEsc(shopName)}</b> to pick up your vehicle.</p>
+         <div class="ride-card"><div class="ride-top"><b>${pickEsc(shopName)}</b></div>
+         <div class="muted">${pickEsc(shop?.shop_area || '')}</div></div>`,
+        `${shop ? `<a class="btn-primary" href="https://www.google.com/maps/dir/?api=1&destination=${shop.shop_lat},${shop.shop_lng}" target="_blank" rel="noopener" style="justify-content:center;width:100%">Open shop on Google Maps →</a>` : ''}
+         <button type="button" class="btn-secondary" data-ride-act="on-way" data-id="${b.id}" style="margin-top:14px;color:var(--ink);border-bottom-color:var(--line)">I'm on my way</button>`
+      );
+    } else {
+      openConfirm(
+        'Your booking is confirmed',
+        '<p>Thank you for waiting! Your booking has been confirmed and the rider will be there in a while.</p>',
+        ''
+      );
+    }
+  }
+
+  // Buttons inside My rides and the confirmation popup
+  document.addEventListener('click', async e => {
+    const el = e.target.closest('[data-ride-act]');
+    if(!el) return;
+    const id = Number(el.dataset.id);
+    if(el.dataset.rideAct === 'on-way'){
+      const { data, error } = await sb.rpc('customer_on_way', { p_booking: id });
+      if(error || !data) return toastMsg('Could not send the update. Please try again.', true);
+      toastMsg('The shop has been told you are on your way.');
+      closeConfirm();
+      loadMyRides();
+    }
+    if(el.dataset.rideAct === 'shop'){
+      const { data, error } = await sb.rpc('my_booking_shop', { p_booking: id });
+      const shop = data && data[0];
+      if(error || !shop) return toastMsg('Shop location is not available yet.', true);
+      window.open(`https://www.google.com/maps/dir/?api=1&destination=${shop.shop_lat},${shop.shop_lng}`, '_blank');
+    }
+  });
+
   async function loadMyRides(){
     if(!currentUser) return;
     const { data, error } = await sb.from('bookings')
-      .select('id,model,days,total,pickup_text,dropoff_text,status,created_at,providers(shop_name)')
+      .select('id,model,days,total,pickup_text,dropoff_text,status,fulfilment,customer_on_way_at,created_at,providers(shop_name)')
       .eq('customer_id', currentUser.id)
       .order('created_at', { ascending: false })
       .limit(30);
     if(error) return;
     data.forEach(b => {
-      if(knownStatus[b.id] && knownStatus[b.id] !== b.status){
-        toastMsg(`${b.model}: ${STATUS_TEXT[b.status] || b.status}`);
+      const prev = knownStatus[b.id];
+      if(prev && prev !== b.status){
+        if(prev === 'pending' && b.status === 'accepted') showAcceptedConfirmation(b);
+        else toastMsg(`${b.model}: ${STATUS_TEXT[b.status] || b.status}`);
       }
       knownStatus[b.id] = b.status;
     });
@@ -1688,12 +1761,22 @@
   function rideCard(b){
     const shop = b.providers?.shop_name ? ` · ${pickEsc(b.providers.shop_name)}` : '';
     const price = b.total ? `₹${b.total} total` : 'Final price confirmed when a provider accepts';
+    const option = b.fulfilment === 'pickup' ? 'Pick up at shop' : 'Deliver to me';
+    let actions = '';
+    if(b.status === 'accepted' && b.fulfilment === 'pickup'){
+      actions = b.customer_on_way_at
+        ? '<div class="ride-status">Shop notified: you’re on your way ✓</div>'
+        : `<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:10px">
+             <button class="btn-primary" style="padding:10px 16px;font-size:.85rem" data-ride-act="on-way" data-id="${b.id}">I'm on my way</button>
+             <button class="btn-secondary" style="color:var(--ink);border-bottom-color:var(--line)" data-ride-act="shop" data-id="${b.id}">Shop location</button>
+           </div>`;
+    }
     return `<div class="ride-card">
       <div class="ride-top"><b>${pickEsc(b.model)}</b>${shop}</div>
       <div class="muted">${b.days} day(s) · ${price}</div>
-      <div class="muted">Pickup: ${pickEsc(b.pickup_text || '—')}</div>
-      <div class="muted">Drop-off: ${pickEsc(b.dropoff_text || '—')}</div>
+      <div class="muted">${option}: ${pickEsc(b.pickup_text || '—')}</div>
       <div class="ride-status">${pickEsc(STATUS_TEXT[b.status] || b.status)}</div>
+      ${actions}
     </div>`;
   }
 
