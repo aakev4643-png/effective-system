@@ -743,6 +743,12 @@
   .ful-type{border:1.5px solid var(--line); background:#fff; border-radius:16px; padding:14px 12px; font-weight:700; font-size:.92rem; cursor:pointer; color:var(--ink); text-align:left; font-family:'Work Sans',sans-serif; transition:all .2s ease;}
   .ful-type small{display:block; font-weight:400; font-size:.78rem; color:var(--ink-soft); margin-top:6px; line-height:1.4;}
   .ful-type.active{border-color:var(--saffron); background:rgba(232,135,30,.1);}
+  .rides-h{font-family:'JetBrains Mono',monospace;font-size:.7rem;letter-spacing:.12em;text-transform:uppercase;color:var(--teal-mid);margin:18px 0 8px;font-weight:400}
+  .progress{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
+  .prog-step{flex:1;min-width:60px;font-size:.68rem;text-align:center;padding:6px 4px;border-radius:100px;background:var(--sand2);color:var(--ink-soft);font-weight:600}
+  .prog-step.done{background:var(--teal-mid);color:#fff}
+  .prog-step.now{background:var(--saffron);color:#241300}
+  #shop-guide{margin-bottom:8px;font-size:.9rem;line-height:1.5}
 </style>
 </head>
 <body>
@@ -849,6 +855,8 @@
     <button type="button" class="map-close" id="rides-close" aria-label="Close">✕</button>
     <div class="modal-step-label mono">MY ACCOUNT</div>
     <h3 id="rides-hello">My rides</h3>
+    <div id="shop-guide"></div>
+    <div id="shop-map" hidden style="height:240px;border-radius:14px;border:1px solid var(--line);margin-bottom:6px"></div>
     <div id="rides-list"></div>
     <div style="margin-top:14px">
       <button type="button" class="btn-secondary" id="signout-btn" style="color:var(--ink); border-bottom-color:var(--line)">Log out</button>
@@ -1492,6 +1500,7 @@
       myProfile = data;
       document.getElementById('rides-hello').textContent = `Hi ${myProfile?.full_name || myProfile?.username || 'there'}`;
       subscribeRides();
+      loadMyRides();
     }
     document.getElementById('nav-rides').hidden = !currentUser;
   }
@@ -1674,7 +1683,7 @@
   }
 
   // ---- My rides panel with live updates ----
-  function openRides(){ document.getElementById('rides-popup').classList.add('open'); loadMyRides(); }
+  function openRides(){ document.getElementById('rides-popup').classList.add('open'); loadMyRides(); setTimeout(() => { const m = maps['shop-map']; if(m) m.invalidateSize(); }, 150); }
   function closeRides(){ document.getElementById('rides-popup').classList.remove('open'); }
 
   function subscribeRides(){
@@ -1703,11 +1712,11 @@
       openConfirm(
         'Your booking is confirmed',
         `<p>Thank you for waiting! Your booking has been confirmed. Please head to <b>${pickEsc(shopName)}</b> to pick up your vehicle.</p>
-         <div class="ride-card"><div class="ride-top"><b>${pickEsc(shopName)}</b></div>
-         <div class="muted">${pickEsc(shop?.shop_area || '')}</div></div>`,
-        `${shop ? `<a class="btn-primary" href="https://www.google.com/maps/dir/?api=1&destination=${shop.shop_lat},${shop.shop_lng}" target="_blank" rel="noopener" style="justify-content:center;width:100%">Open shop on Google Maps →</a>` : ''}
-         <button type="button" class="btn-secondary" data-ride-act="on-way" data-id="${b.id}" style="margin-top:14px;color:var(--ink);border-bottom-color:var(--line)">I'm on my way</button>`
+         ${shop ? `<div id="confirm-map" style="height:220px;border-radius:14px;border:1px solid var(--line);margin-bottom:10px"></div>
+         <div class="ride-card">${guideHtml(shop)}</div>` : ''}`,
+        `<button type="button" class="btn-primary" data-ride-act="on-way" data-id="${b.id}" style="width:100%;justify-content:center">I'm on my way</button>`
       );
+      if(shop) mountShopMap('confirm-map', shop);
     } else {
       openConfirm(
         'Your booking is confirmed',
@@ -1737,31 +1746,114 @@
     }
   });
 
+  // ---- Shop maps and guidance (My rides and the confirmation popup) ----
+  const maps = {};
+  let myRidesTimer = null;
+  const TERMINAL = ['completed','cancelled','expired','no_provider'];
+
+  function guideHtml(shop){
+    return `<b>${pickEsc(shop.shop_name)}</b>${shop.shop_area ? ' · ' + pickEsc(shop.shop_area) : ''}<br>
+      <a href="https://www.google.com/maps/dir/?api=1&destination=${shop.shop_lat},${shop.shop_lng}" target="_blank" rel="noopener" style="color:var(--teal-mid);font-weight:600;text-decoration:underline">Get directions in Google Maps →</a>`;
+  }
+  function mountShopMap(elId, shop){
+    const el = document.getElementById(elId);
+    if(!el || typeof L === 'undefined') return;
+    el.hidden = false;
+    if(maps[elId]) maps[elId].remove();
+    const m = L.map(elId, { scrollWheelZoom: false }).setView([shop.shop_lat, shop.shop_lng], 16);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m);
+    L.marker([shop.shop_lat, shop.shop_lng]).addTo(m)
+      .bindPopup(`<b>${pickEsc(shop.shop_name)}</b><br>${pickEsc(shop.shop_area || '')}`).openPopup();
+    maps[elId] = m;
+    setTimeout(() => m.invalidateSize(), 150);
+  }
+  function hideShopMap(){
+    const el = document.getElementById('shop-map');
+    if(el) el.hidden = true;
+    document.getElementById('shop-guide').textContent = '';
+    if(maps['shop-map']){ maps['shop-map'].remove(); delete maps['shop-map']; }
+  }
+  async function renderShopMap(bookingId){
+    const { data } = await sb.rpc('my_booking_shop', { p_booking: bookingId });
+    const shop = data && data[0];
+    if(!shop) return hideShopMap();
+    mountShopMap('shop-map', shop);
+    document.getElementById('shop-guide').innerHTML = guideHtml(shop);
+  }
+
+  // Progress steps differ for pickup (adds "On the way") and delivery
+  function progressFor(b){
+    const pickup = b.fulfilment === 'pickup';
+    const labels = pickup
+      ? ['Requested','Accepted','On the way','Ride started','Completed']
+      : ['Requested','Accepted','Ride started','Completed'];
+    let idx;
+    if(b.status === 'pending') idx = 0;
+    else if(b.status === 'accepted') idx = (pickup && b.customer_on_way_at) ? 2 : 1;
+    else if(b.status === 'active') idx = pickup ? 3 : 2;
+    else if(b.status === 'completed') idx = labels.length - 1;
+    else idx = -1;
+    return { labels, idx };
+  }
+
   async function loadMyRides(){
     if(!currentUser) return;
     const { data, error } = await sb.from('bookings')
-      .select('id,model,days,total,pickup_text,dropoff_text,status,fulfilment,customer_on_way_at,created_at,providers(shop_name)')
+      .select('id,model,days,total,pickup_text,status,fulfilment,customer_on_way_at,created_at,providers(shop_name)')
       .eq('customer_id', currentUser.id)
       .order('created_at', { ascending: false })
-      .limit(30);
+      .limit(50);
     if(error) return;
+
+    // Live changes while the page is open
     data.forEach(b => {
       const prev = knownStatus[b.id];
       if(prev && prev !== b.status){
-        if(prev === 'pending' && b.status === 'accepted') showAcceptedConfirmation(b);
-        else toastMsg(`${b.model}: ${STATUS_TEXT[b.status] || b.status}`);
+        if(prev === 'pending' && b.status === 'accepted'){
+          localStorage.setItem('rq-ack-' + b.id, '1');
+          showAcceptedConfirmation(b);
+        } else {
+          toastMsg(`${b.model}: ${STATUS_TEXT[b.status] || b.status}`);
+        }
       }
       knownStatus[b.id] = b.status;
     });
-    document.getElementById('rides-list').innerHTML = data.length
-      ? data.map(rideCard).join('')
-      : '<p class="muted">No bookings yet. Tap Book a ride to get started.</p>';
+
+    // Confirm once for any accepted booking this browser hasn't shown yet (covers refreshes)
+    const unseen = data.find(b => b.status === 'accepted' && !localStorage.getItem('rq-ack-' + b.id));
+    if(unseen){
+      localStorage.setItem('rq-ack-' + unseen.id, '1');
+      showAcceptedConfirmation(unseen);
+    }
+
+    const active = data.filter(b => !TERMINAL.includes(b.status));
+    const history = data.filter(b => TERMINAL.includes(b.status));
+    document.getElementById('rides-list').innerHTML =
+      (data.length === 0 ? '<p class="muted">No bookings yet. Tap Book a ride to get started.</p>' : '') +
+      (active.length ? '<h4 class="rides-h">Active</h4>' + active.map(rideCard).join('') : '') +
+      (history.length ? '<h4 class="rides-h">History</h4>' + history.map(rideCard).join('') : '');
+
+    const mapTarget = active.find(b => b.fulfilment === 'pickup' && (b.status === 'accepted' || b.status === 'active'));
+    if(mapTarget) renderShopMap(mapTarget.id); else hideShopMap();
+
+    // Refresh while something is in progress; realtime is a bonus, this is the guarantee
+    clearTimeout(myRidesTimer);
+    if(active.length) myRidesTimer = setTimeout(loadMyRides, 15000);
   }
 
   function rideCard(b){
     const shop = b.providers?.shop_name ? ` · ${pickEsc(b.providers.shop_name)}` : '';
     const price = b.total ? `₹${b.total} total` : 'Final price confirmed when a provider accepts';
     const option = b.fulfilment === 'pickup' ? 'Pick up at shop' : 'Deliver to me';
+    const isTerminal = TERMINAL.includes(b.status);
+
+    let steps = '';
+    if(!isTerminal){
+      const { labels, idx } = progressFor(b);
+      steps = `<div class="progress">${labels.map((l, i) =>
+        `<span class="prog-step ${i < idx ? 'done' : ''} ${i === idx ? 'now' : ''}">${l}</span>`).join('')}</div>`;
+    }
+
     let actions = '';
     if(b.status === 'accepted' && b.fulfilment === 'pickup'){
       actions = b.customer_on_way_at
@@ -1771,10 +1863,12 @@
              <button class="btn-secondary" style="color:var(--ink);border-bottom-color:var(--line)" data-ride-act="shop" data-id="${b.id}">Shop location</button>
            </div>`;
     }
+
     return `<div class="ride-card">
       <div class="ride-top"><b>${pickEsc(b.model)}</b>${shop}</div>
       <div class="muted">${b.days} day(s) · ${price}</div>
       <div class="muted">${option}: ${pickEsc(b.pickup_text || '—')}</div>
+      ${steps}
       <div class="ride-status">${pickEsc(STATUS_TEXT[b.status] || b.status)}</div>
       ${actions}
     </div>`;
